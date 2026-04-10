@@ -1,0 +1,71 @@
+﻿using rubeshka_v2.Entity;
+using System;
+using System.Data.Entity;
+using System.Linq;
+using System.Windows;
+
+namespace rubeshka_v2
+{
+    public partial class MainWindow : Window
+    {
+        private Model db = new Entities(); // ← проверь имя!
+
+        public MainWindow()
+        {
+            InitializeComponent();
+            LoadAllData();
+        }
+
+        // загрузка всех данных
+        private void LoadAllData()
+        {
+            try
+            {
+                LoadData.ItemsSource = db.Teachers
+                    .Include(t => t.Speciality)
+                    .ToList();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Ошибка загрузки: " + ex.Message);
+            }
+        }
+
+        private void Search_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                string searchText = SearchBox.Text.ToLower();
+
+                var query = db.Teachers
+                    .Include(t => t.Speciality)
+                    .Where(t => t.LastName.ToLower().Contains(searchText));
+
+                // СОРТИРОВКА
+                if (SortBox.SelectedIndex == 0)
+                {
+                    // по убыванию имени
+                    query = query.OrderByDescending(t => t.FirstName);
+                }
+                else if (SortBox.SelectedIndex == 1)
+                {
+                    // по возрастанию специальности
+                    query = query.OrderBy(t => t.Speciality.Title);
+                }
+
+                var result = query.ToList();
+
+                if (result.Count == 0)
+                {
+                    MessageBox.Show("Ничего не найдено");
+                }
+
+                LoadData.ItemsSource = result;
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Ошибка: " + ex.Message);
+            }
+        }
+    }
+}

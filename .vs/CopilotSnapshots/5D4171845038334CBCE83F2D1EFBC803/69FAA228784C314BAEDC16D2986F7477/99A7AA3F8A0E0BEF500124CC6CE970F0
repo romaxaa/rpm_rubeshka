@@ -1,0 +1,31 @@
+﻿using System;
+using System.Collections.Generic;
+using System.Configuration;
+using System.Data;
+using System.Linq;
+using System.Threading.Tasks;
+using System.Windows;
+
+namespace rubeshka_v2
+{
+    /// <summary>
+    /// Interaction logic for App.xaml
+    /// </summary>
+    public partial class App : Application
+    {
+        public App()
+        {
+            // Инициализируем провайдер Entity Framework при запуске приложения
+            try
+            {
+                DatabaseInitializer.EnsureInitialized();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"Критическая ошибка инициализации EF: {ex.Message}");
+                this.Shutdown(1);
+            }
+        }
+    }
+}
+

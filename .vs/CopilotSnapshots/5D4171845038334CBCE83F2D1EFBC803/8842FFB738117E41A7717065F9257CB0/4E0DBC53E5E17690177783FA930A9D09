@@ -1,0 +1,131 @@
+﻿using rubeshka_v2.Entity;
+using System;
+using System.Data.Objects;
+using System.Diagnostics;
+using System.Linq;
+using System.Windows;
+
+namespace rubeshka_v2
+{
+    public partial class MainWindow : Window
+    {
+        private Entities2 db;
+
+        public MainWindow()
+        {
+            // КРИТИЧНО: Инициализировать провайдер ДО UI и ДО создания контекста
+            try
+            {
+                Debug.WriteLine(">>> Инициализация провайдера...");
+                DatabaseInitializer.EnsureInitialized();
+                Debug.WriteLine(">>> Провайдер успешно инициализирован");
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($">>> КРИТИЧЕСКАЯ ОШИБКА провайдера: {ex}");
+                MessageBox.Show($"КРИТИЧЕСКАЯ ОШИБКА при инициализации провайдера:\n\n{ex.Message}\n\n{ex.InnerException?.Message}",
+                    "Ошибка инициализации", MessageBoxButton.OK, MessageBoxImage.Error);
+                this.Close();
+                return;
+            }
+
+            InitializeComponent();
+            InitializeDatabase();
+        }
+
+        private void InitializeDatabase()
+        {
+            try
+            {
+                Debug.WriteLine(">>> Создание Entities2 контекста...");
+                // Создаём контекст после инициализации провайдера
+                db = new Entities2();
+                Debug.WriteLine(">>> Entities2 создан успешно");
+
+                Debug.WriteLine(">>> Открытие соединения...");
+                // Проверяем соединение
+                db.Connection.Open();
+                Debug.WriteLine(">>> Соединение открыто успешно");
+
+                db.Connection.Close();
+                Debug.WriteLine(">>> Соединение закрыто");
+
+                MessageBox.Show("✅ Подключение к базе данных успешно!", "Успех",
+                    MessageBoxButton.OK, MessageBoxImage.Information);
+
+                LoadAllData();
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($">>> ОШИБКА инициализации БД: {ex}");
+                MessageBox.Show(
+                    $"❌ Ошибка подключения к БД:\n\n" +
+                    $"Сообщение: {ex.Message}\n\n" +
+                    $"Inner: {ex.InnerException?.Message}\n\n" +
+                    $"Stack: {ex.StackTrace}",
+                    "Ошибка подключения", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        private void LoadAllData()
+        {
+            try
+            {
+                if (db == null)
+                    return;
+
+                var teachers = db.Teachers.ToList();
+                LoadData.ItemsSource = teachers;
+
+                MessageBox.Show($"✅ Загружено учителей: {teachers.Count}", "Успех",
+                    MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    $"❌ Ошибка загрузки данных:\n\n{ex.Message}\n\n{ex.InnerException?.Message}",
+                    "Ошибка загрузки", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        private void Search_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                if (db == null)
+                    return;
+
+                string searchText = SearchBox.Text?.ToLower() ?? "";
+
+                var allTeachers = db.Teachers.ToList();
+                var query = allTeachers.AsEnumerable()
+                    .Where(t => t.LastName.ToLower().Contains(searchText));
+
+                // СОРТИРОВКА
+                if (SortBox.SelectedIndex == 0)
+                {
+                    query = query.OrderByDescending(t => t.FirstName);
+                }
+                else if (SortBox.SelectedIndex == 1)
+                {
+                    query = query.OrderBy(t => t.Speciality?.Title ?? "");
+                }
+
+                var result = query.ToList();
+
+                if (result.Count == 0)
+                {
+                    MessageBox.Show("Ничего не найдено", "Результат поиска");
+                }
+
+                LoadData.ItemsSource = result;
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    $"❌ Ошибка при поиске:\n\n{ex.Message}",
+                    "Ошибка поиска", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+    }
+}

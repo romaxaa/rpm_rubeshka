@@ -1,0 +1,91 @@
+﻿using rubeshka_v2.Entity;
+using System;
+using System.Data.Objects;
+using System.Linq;
+using System.Windows;
+
+namespace rubeshka_v2
+{
+    public partial class MainWindow : Window
+    {
+        private Entities2 db;
+
+        public MainWindow()
+        {
+            InitializeComponent();
+
+            // Инициализируем провайдер Entity Framework ДО создания контекста
+            DatabaseInitializer.EnsureInitialized();
+
+            InitializeDatabase();
+        }
+
+        private void InitializeDatabase()
+        {
+            try
+            {
+                db = new Entities2();
+
+                // Проверяем соединение
+                db.Connection.Open();
+                db.Connection.Close();
+
+                MessageBox.Show("✅ Подключение к базе данных успешно!");
+                LoadAllData();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"❌ Ошибка подключения:\n{ex.Message}\n\n{ex.InnerException?.Message}");
+            }
+        }
+
+        private void LoadAllData()
+        {
+            try
+            {
+                var teachers = db.Teachers.ToList();
+                LoadData.ItemsSource = teachers;
+                MessageBox.Show($"✅ Загружено учителей: {teachers.Count}");
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"❌ Ошибка загрузки данных:\n{ex.Message}");
+            }
+        }
+
+        private void Search_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                string searchText = SearchBox.Text?.ToLower() ?? "";
+
+                var allTeachers = db.Teachers.ToList();
+                var query = allTeachers.AsEnumerable()
+                    .Where(t => t.LastName.ToLower().Contains(searchText));
+
+                // СОРТИРОВКА
+                if (SortBox.SelectedIndex == 0)
+                {
+                    query = query.OrderByDescending(t => t.FirstName);
+                }
+                else if (SortBox.SelectedIndex == 1)
+                {
+                    query = query.OrderBy(t => t.Speciality?.Title ?? "");
+                }
+
+                var result = query.ToList();
+
+                if (result.Count == 0)
+                {
+                    MessageBox.Show("Ничего не найдено");
+                }
+
+                LoadData.ItemsSource = result;
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Ошибка: " + ex.ToString());
+            }
+        }
+    }
+}

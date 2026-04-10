@@ -1,0 +1,82 @@
+﻿using System;
+using System.Data.Common;
+using System.Diagnostics;
+
+namespace rubeshka_v2
+{
+    public static class DatabaseInitializer
+    {
+        static DatabaseInitializer()
+        {
+            InitializeProviders();
+        }
+
+        private static void InitializeProviders()
+        {
+            try
+            {
+                Debug.WriteLine("[EF] Инициализация провайдера...");
+
+                // Явно загружаем SqlServer провайдер сервисы
+                var sqlServerType = Type.GetType("System.Data.Entity.SqlServer.SqlProviderServices, EntityFramework.SqlServer");
+                if (sqlServerType == null)
+                    throw new TypeLoadException("EntityFramework.SqlServer не загружен");
+
+                var instanceProperty = sqlServerType.GetProperty("Instance", 
+                    System.Reflection.BindingFlags.Public | 
+                    System.Reflection.BindingFlags.Static);
+
+                var instance = instanceProperty?.GetValue(null);
+                if (instance == null)
+                    throw new InvalidOperationException("SqlProviderServices.Instance is null");
+
+                // Регистрируем в DbProviderFactories
+                if (!IsProviderRegistered("System.Data.SqlClient"))
+                {
+                    try
+                    {
+                        var factoryType = Type.GetType("System.Data.SqlClient.SqlClientFactory, System.Data.SqlClient");
+                        if (factoryType == null)
+                            factoryType = Type.GetType("System.Data.SqlClient.SqlClientFactory, System.Data");
+
+                        if (factoryType != null)
+                        {
+                            var factory = (DbProviderFactory)Activator.CreateInstance(factoryType);
+                            DbProviderFactories.RegisterFactory("System.Data.SqlClient", factory);
+                            Debug.WriteLine("[EF] DbProviderFactory зарегистрирована");
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        Debug.WriteLine($"[EF] Ошибка регистрации DbProviderFactory: {ex.Message}");
+                    }
+                }
+
+                Debug.WriteLine("[EF] Провайдер успешно инициализирован");
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"[EF] КРИТИЧЕСКАЯ ОШИБКА: {ex}");
+                throw;
+            }
+        }
+
+        private static bool IsProviderRegistered(string providerInvariantName)
+        {
+            try
+            {
+                DbProviderFactories.GetFactory(providerInvariantName);
+                return true;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        public static void EnsureInitialized()
+        {
+            // Вызов гарантирует выполнение static конструктора
+        }
+    }
+}

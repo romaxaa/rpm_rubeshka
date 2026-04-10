@@ -1,0 +1,38 @@
+﻿using System;
+using System.Data.Entity;
+using System.Diagnostics;
+
+namespace rubeshka_v2
+{
+    /// <summary>
+    /// Инициализатор базы данных для гарантированной загрузки EF провайдера
+    /// </summary>
+    public static class DatabaseInitializer
+    {
+        static DatabaseInitializer()
+        {
+            // Убедимся, что EF6 провайдер загружен ДО создания контекста
+            InitializeProviders();
+        }
+
+        private static void InitializeProviders()
+        {
+            try
+            {
+                // Явно загружаем SQL Server провайдер Entity Framework 6
+                var sqlProviderServices = System.Data.Entity.SqlServer.SqlProviderServices.Instance;
+                Debug.WriteLine("✅ Entity Framework SQL Server провайдер успешно загружен");
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"❌ Ошибка загрузки провайдера: {ex.Message}");
+                throw;
+            }
+        }
+
+        public static void EnsureInitialized()
+        {
+            // Этот метод гарантирует, что static конструктор был вызван
+        }
+    }
+}

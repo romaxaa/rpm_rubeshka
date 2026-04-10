@@ -1,0 +1,100 @@
+﻿using rubeshka_v2.Entity;
+using System;
+using System.Data.Entity;
+using System.Configuration;
+using System.Data.SqlClient;
+using System.Linq;
+using System.Windows;
+
+namespace rubeshka_v2
+{
+    public partial class MainWindow : Window
+    {
+        // Ensure EF SQL provider assembly is loaded/copied to output
+        static MainWindow()
+        {
+            // Force a reference to SqlProviderServices so the provider assembly is available at runtime
+            var ensureLoaded = System.Data.Entity.SqlServer.SqlProviderServices.Instance;
+        }
+        private Entities2 db = new Entities2();
+
+        public MainWindow()
+        {
+            InitializeComponent();
+            // Проверка соединения к SQL Server для получения подробной ошибки
+            try
+            {
+                // Получаем реальную строку соединения к хранилищу через сгенерированный Entity Framework контекст
+                var entityConn = (System.Data.EntityClient.EntityConnection)db.Connection;
+                var providerConn = entityConn.StoreConnection.ConnectionString;
+                using (var conn = new SqlConnection(providerConn))
+                {
+                    conn.Open();
+                    MessageBox.Show($"Подключение к SQL OK. ServerVersion={conn.ServerVersion}");
+                    conn.Close();
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Проверка соединения неудачна:\n" + ex.ToString());
+                // не продолжаем загрузку данных если соединение не удалось
+                return;
+            }
+
+            LoadAllData();
+        }
+
+        // загрузка всех данных
+        private void LoadAllData()
+        {
+            try
+            {
+                LoadData.ItemsSource = db.Teachers
+                    .Include(t => t.Speciality)
+                    .ToList();
+            }
+            catch (Exception ex)
+            {
+                // Show full exception including InnerException and stack trace to diagnose provider issues
+                MessageBox.Show("Ошибка загрузки: " + ex.ToString());
+            }
+        }
+
+        private void Search_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                string searchText = SearchBox.Text.ToLower();
+
+                var query = db.Teachers
+                    .Include(t => t.Speciality)
+                    .Where(t => t.LastName.ToLower().Contains(searchText));
+
+                // СОРТИРОВКА
+                if (SortBox.SelectedIndex == 0)
+                {
+                    // по убыванию имени
+                    query = query.OrderByDescending(t => t.FirstName);
+                }
+                else if (SortBox.SelectedIndex == 1)
+                {
+                    // по возрастанию специальности
+                    query = query.OrderBy(t => t.Speciality.Title);
+                }
+
+                var result = query.ToList();
+
+                if (result.Count == 0)
+                {
+                    MessageBox.Show("Ничего не найдено");
+                }
+
+                LoadData.ItemsSource = result;
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Ошибка: " + ex.ToString());
+            }
+        }
+    }
+}

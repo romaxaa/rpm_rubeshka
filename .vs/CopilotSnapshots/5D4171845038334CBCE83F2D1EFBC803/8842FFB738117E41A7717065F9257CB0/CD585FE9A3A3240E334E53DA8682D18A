@@ -1,0 +1,57 @@
+﻿using System;
+using System.Data.Entity.Infrastructure;
+using System.Diagnostics;
+
+namespace rubeshka_v2
+{
+    /// <summary>
+    /// Инициализатор базы данных для ObjectContext с явной загрузкой провайдера
+    /// </summary>
+    public static class DatabaseInitializer
+    {
+        static DatabaseInitializer()
+        {
+            InitializeProviders();
+        }
+
+        private static void InitializeProviders()
+        {
+            try
+            {
+                // Явно регистрируем SQL Server провайдер в AppDomain ДО использования контекста
+                // Это критично для ObjectContext (старый API EDMX)
+                var type = Type.GetType("System.Data.Entity.SqlServer.SqlProviderServices, EntityFramework.SqlServer");
+                if (type == null)
+                {
+                    throw new InvalidOperationException(
+                        "EntityFramework.SqlServer провайдер не найден. " +
+                        "Убедитесь что пакет EntityFramework.SqlServer установлен.");
+                }
+
+                // Получаем экземпляр провайдера
+                var instance = type.GetProperty("Instance", 
+                    System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static)?
+                    .GetValue(null);
+
+                if (instance == null)
+                {
+                    throw new InvalidOperationException(
+                        "Не удалось получить экземпляр SqlProviderServices.");
+                }
+
+                Debug.WriteLine("✅ Entity Framework SQL Server провайдер успешно загружен");
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"❌ КРИТИЧЕСКАЯ ОШИБКА загрузки провайдера: {ex.Message}");
+                Debug.WriteLine($"StackTrace: {ex.StackTrace}");
+                throw;
+            }
+        }
+
+        public static void EnsureInitialized()
+        {
+            // Вызов этого метода гарантирует выполнение static конструктора
+        }
+    }
+}

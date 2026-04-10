@@ -1,0 +1,77 @@
+﻿using rubeshka_v2.Entity;
+using System;
+using System.Linq;
+using System.Windows;
+
+namespace rubeshka_v2
+{
+    public partial class MainWindow : Window
+    {
+        private Entities2 db;
+
+        public MainWindow()
+        {
+            // Инициализируем провайдер ДО UI
+            DatabaseInitializer.EnsureInitialized();
+            InitializeComponent();
+            InitializeDatabase();
+        }
+
+        private void InitializeDatabase()
+        {
+            try
+            {
+                db = new Entities2();
+                db.Connection.Open();
+                db.Connection.Close();
+                LoadAllData();
+            }
+            catch (Exception ex)
+            {
+                ShowError("Ошибка подключения к БД", ex);
+            }
+        }
+
+        private void LoadAllData()
+        {
+            try
+            {
+                var teachers = db.Teachers.ToList();
+                LoadData.ItemsSource = teachers;
+            }
+            catch (Exception ex)
+            {
+                ShowError("Ошибка загрузки", ex);
+            }
+        }
+
+        private void Search_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                string searchText = SearchBox.Text?.ToLower() ?? "";
+
+                var result = db.Teachers.ToList()
+                    .Where(t => t.LastName.ToLower().Contains(searchText));
+
+                if (SortBox.SelectedIndex == 0)
+                    result = result.OrderByDescending(t => t.FirstName);
+                else if (SortBox.SelectedIndex == 1)
+                    result = result.OrderBy(t => t.Speciality?.Title ?? "");
+
+                LoadData.ItemsSource = result.ToList();
+            }
+            catch (Exception ex)
+            {
+                ShowError("Ошибка поиска", ex);
+            }
+        }
+
+        private void ShowError(string title, Exception ex)
+        {
+            MessageBox.Show(
+                $"{title}\n\n{ex.Message}\n\n{ex.InnerException?.Message}",
+                title, MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+}
